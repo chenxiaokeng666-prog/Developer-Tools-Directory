@@ -414,6 +414,21 @@ def test_registration_round_trips(tmp_path, label):
     assert drift is False, "catalog is not sync-clean after registration"
 
 
+# #209: a fence glued onto a line (Jinja trim_blocks eating a newline) leaves
+# the rest of the document rendered as code.
+@pytest.mark.parametrize("label", list(_CASES))
+def test_generated_markdown_fences_are_balanced(rendered, label):
+    repo = rendered[label]
+    bad = []
+    for md in sorted(repo.rglob("*.md")):
+        lines = md.read_text(encoding="utf-8").splitlines()
+        fences = [ln for ln in lines if ln.lstrip().startswith("```")]
+        glued = [ln for ln in lines if "```" in ln and not ln.lstrip().startswith("```")]
+        if len(fences) % 2 or glued:
+            bad.append(f"{md.relative_to(repo)}: {len(fences)} fences, glued={glued[:1]}")
+    assert not bad, "unbalanced code fences:\n" + "\n".join(bad)
+
+
 # Born green means the generated repo's own CI passes on first push, not only
 # the drift checker. Run every shell step of the generated validate.yml
 # against the render (#205: the empty plugin failed its skill check).
